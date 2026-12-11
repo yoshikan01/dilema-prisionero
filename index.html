@@ -1750,7 +1750,15 @@ window.FIREBASE_CONFIG = (function(){
   });
 
   const JOIN_BASE="https://biblioteca.ulibertad.edu.mx/cgi-bin/koha/opac-page.pl?page_id=159";
-  function joinURL(code){ return JOIN_BASE+"&sala="+code }
+  function hostBase(){
+    let L; try{ L=window.top.location; void L.href }catch(e){ L=location }
+    if(!/^https?:$/.test(L.protocol)) L=location;
+    if(!/^https?:$/.test(L.protocol)) return JOIN_BASE;
+    const q=new URLSearchParams(L.search); q.delete("sala");
+    const qs=q.toString();
+    return L.origin+L.pathname+(qs?"?"+qs:"");
+  }
+  function joinURL(code){ const b=hostBase(); return b+(b.includes("?")?"&":"?")+"sala="+code }
   function pageSearch(){ try{ return window.top.location.search }catch(e){ return location.search } }
   function openHost(code){
     H={code,room:null};
