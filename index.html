@@ -910,7 +910,7 @@ ul.b2{padding-left:1.2rem;margin:.4rem 0 .8rem} ul.b2 li{margin:.35rem 0}
         </div>
         <details style="margin-top:6px">
           <summary>Reabrir una sala que ya creaste</summary>
-          <div class="row" style="margin-top:10px"><div class="field"><label for="reCode">CÓDIGO</label><input id="reCode" type="text" maxlength="5" class="codein"></div><button class="btn btn-ghost" id="reopenBtn">Reabrir</button></div>
+          <div class="row" style="margin-top:10px"><div class="field"><label for="reCode">CÓDIGO</label><input id="reCode" type="text" maxlength="5" class="codein"></div><div class="field"><label for="reKey">CLAVE DE FACILITADOR</label><input id="reKey" type="text" maxlength="16" autocomplete="off" placeholder="Solo si es otro equipo" style="font-family:var(--mono)"></div><button class="btn btn-ghost" id="reopenBtn">Reabrir</button></div>
           <p class="warn" id="reMsg"></p>
         </details>
       </div>
@@ -940,7 +940,7 @@ ul.b2{padding-left:1.2rem;margin:.4rem 0 .8rem} ul.b2 li{margin:.35rem 0}
         <div class="host-id">
           <span class="kicker">Código de la sala</span>
           <div class="bigcode mono" id="hCode"></div>
-          <div id="hSes" class="muted"></div>
+          <div id="hSes" class="muted"></div><div class="muted" style="font-size:.8rem">Clave de facilitador: <b class="mono" id="hKey">—</b></div>
           <span class="pill" id="hStatus"></span>
         </div>
         <div class="qr" id="hQR" aria-label="Código QR para entrar a la sala"></div>
@@ -1760,7 +1760,7 @@ window.FIREBASE_CONFIG = (function(){
   const optTxt=id=>{ const e=$(id); return e.options[e.selectedIndex]?e.options[e.selectedIndex].text:"" };
   function wzQs(){ return QBANK.map(q=>({id:q.id,t:q.t,own:false})).concat(wzCustom.map(q=>({id:q.id,t:q.t,own:true}))) }
   function renderWzQs(){
-    $("wzQs").innerHTML=wzQs().map(q=>{const on=wzSel.includes(q.id);return `<label class="qrow${on?" on":""}"><input type="checkbox" data-q="${q.id}"${on?" checked":""}><span>${esc(q.t)}${q.own?' <em class="own">propia</em>':""}</span>${q.own?`<button type="button" class="btn btn-ghost btn-sm" data-delq="${q.id}" aria-label="Eliminar pregunta">Eliminar</button>`:""}</label>`}).join("");
+    $("wzQs").innerHTML=wzQs().map(q=>{const on=wzSel.includes(q.id);return `<label class="qrow${on?" on":""}"><input type="checkbox" data-q="${esc(q.id)}"${on?" checked":""}><span>${esc(q.t)}${q.own?' <em class="own">propia</em>':""}</span>${q.own?`<button type="button" class="btn btn-ghost btn-sm" data-delq="${esc(q.id)}" aria-label="Eliminar pregunta">Eliminar</button>`:""}</label>`}).join("");
     $("wzQWarn").textContent= wzSel.length? "" : "No hay preguntas seleccionadas: los participantes no verán preguntas al final.";
   }
   function renderWzSum(){
@@ -1816,7 +1816,10 @@ window.FIREBASE_CONFIG = (function(){
     if(code.length!==5){ $("reMsg").textContent="El código tiene 5 caracteres."; return }
     const snap=await roomRef(code).child("meta").once("value");
     if(!snap.exists()){ $("reMsg").textContent="No existe una sala con ese código."; return }
-    $("reMsg").textContent=""; openHost(code);
+    const real=(snap.val()||{}).hostKey, mine=ls.get("dilemaHost_"+code), typed=$("reKey").value.trim();
+    if(real && mine!==real && typed!==real){ $("reMsg").textContent= typed? "La clave de facilitador no coincide." : "Esta sala se creó en otro equipo o navegador: escribe la clave de facilitador que aparece en el panel de la sala."; return }
+    if(real) ls.set("dilemaHost_"+code,real);
+    $("reMsg").textContent=""; $("reKey").value=""; openHost(code);
   });
 
   const JOIN_BASE="https://biblioteca.ulibertad.edu.mx/cgi-bin/koha/opac-page.pl?page_id=159";
@@ -1833,7 +1836,7 @@ window.FIREBASE_CONFIG = (function(){
   function openHost(code){
     H={code,room:null};
     ls.set("dilemaRole",JSON.stringify({role:"host",code}));
-    view("host"); $("hCode").textContent=code; $("hLink").value=joinURL(code);
+    view("host"); $("hCode").textContent=code; $("hKey").textContent=ls.get("dilemaHost_"+code)||"—"; $("hLink").value=joinURL(code);
     $("hQR").innerHTML="";
     if(window.QRCode){ try{ new QRCode($("hQR"),{text:joinURL(code),width:280,height:280,colorDark:"#1C2B3A",colorLight:"#ffffff"}) }catch(e){} } else $("hQR").hidden=true;
     listen(code,room=>{ H.room=room; curRoom=room; renderHost() });
@@ -1876,17 +1879,17 @@ window.FIREBASE_CONFIG = (function(){
       $("hPlayers").innerHTML= players.length? players.map(([pid,p])=>{
         const pr=room.practice&&room.practice[pid]; const done=pr&&pr.w?Object.values(pr.w).filter(x=>x&&x.guess).length:0;
         const seated=st==="game"||st==="finished"? seatOf(room,pid):null;
-        return `<div class="prow"><span title="${esc(p.name)}">${esc(p.name)}</span><select data-pid="${pid}" aria-label="Mundo de ${esc(p.name)}"${seated?" disabled":""}>${opts(p.group||"")}</select></div>` }).join("")
+        return `<div class="prow"><span title="${esc(p.name)}">${esc(p.name)}</span><select data-pid="${esc(pid)}" aria-label="Mundo de ${esc(p.name)}"${seated?" disabled":""}>${opts(p.group||"")}</select></div>` }).join("")
         : `<p class="muted">Aún no entra nadie. Comparte el código <b class="mono">${H.code}</b> o el código QR.</p>`;
     }
     // mundos (antes del juego)
     $("hGroupsP").hidden=!(st==="lobby"||st==="practice");
     if(st==="lobby"||st==="practice"){
       if(!focusedIn("hGroups")) $("hGroups").innerHTML= gids.length? gids.map(id=>{ const hs=humansIn(room,id);
-        return `<div class="tcard"><input type="text" data-gid="${id}" value="${esc(gName(room,id))}" aria-label="Nombre del mundo">
+        return `<div class="tcard"><input type="text" data-gid="${esc(id)}" value="${esc(gName(room,id))}" aria-label="Nombre del mundo">
           ${SEATS.map((s,i)=>`<div class="gseat"><span>${s}</span><span class="${hs[i]?"":"bot"}">${hs[i]?esc(hs[i][1].name):"Computadora"}</span></div>`).join("")}
           ${hs.length>4?'<small class="warn">Este mundo tiene más de 4 personas.</small>':""}
-          ${hs.length?"":`<button class="btn btn-ghost btn-sm" data-delgid="${id}">Quitar mundo</button>`}</div>` }).join("")
+          ${hs.length?"":`<button class="btn btn-ghost btn-sm" data-delgid="${esc(id)}">Quitar mundo</button>`}</div>` }).join("")
         : `<p class="muted">Todavía no hay mundos. Pulsa "Formar mundos al azar" cuando hayan entrado todos.</p>`;
       const unas=players.filter(([,p])=>!p.group||!gids.includes(p.group)).length;
       const over=gids.filter(id=>humansIn(room,id).length>4).length;
@@ -1912,7 +1915,7 @@ window.FIREBASE_CONFIG = (function(){
       const best=S2.groups[0];
       $("hSummary").innerHTML=`<div><span>Mundos</span><b>${S2.groups.length}</b></div><div><span>Cooperación</span><b>${pct(S2.coopRate)}</b></div><div><span>Mejor mundo</span><b>${best?best.total:"–"}</b></div><div><span>Máximo por mundo</span><b>${S2.maxGroup}</b></div>`;
       $("hRank").innerHTML=`<tr><th>#</th><th>Participante</th><th>Mundo</th><th style="text-align:right">Puntos</th><th style="text-align:right">Lugar en su mundo</th><th style="text-align:right">Cooperó</th></tr>`+
-        S2.people.map((p,i)=>`<tr><td class="num">${i+1}</td><td><b>${esc(p.name)}</b></td><td>${esc(p.gname)} · ${p.seat}</td><td class="num">${sgn(p.pts)}</td><td class="num">${p.place} de 4</td><td class="num">${pct(p.coop)}</td></tr>`).join("");
+        S2.people.map((p,i)=>`<tr><td class="num">${i+1}</td><td><b>${esc(p.name)}</b></td><td>${esc(p.gname)} · ${esc(p.seat)}</td><td class="num">${sgn(p.pts)}</td><td class="num">${p.place} de 4</td><td class="num">${pct(p.coop)}</td></tr>`).join("");
       $("hGroupsLive").innerHTML=gids.filter(id=>room.groups[id].seats).map(id=>{
         const g=room.groups[id], r=g.round, rd=(g.rounds&&g.rounds["r"+r])||{}, tot=seatTotals(g), gt=SEATS.reduce((a,s)=>a+tot[s],0);
         const waiting=SEATS.filter(s=>g.seats[s].pid && !(rd.mv&&rd.mv[s])).map(s=>s);
@@ -1920,7 +1923,7 @@ window.FIREBASE_CONFIG = (function(){
         return `<div class="gcard${g.done?" done":""}"><h4>${esc(g.name)} · total del mundo ${sgn(gt)} de ${S2.maxGroup}</h4>
           <div class="meta">${g.done?"Terminado":room.status==="finished"?"Cerrado por el facilitador":(g.warm&&!g.started)?`Calentamiento contra la computadora · ${SEATS.filter(s=>g.warm[s]).map(s=>`${s} ${(g.warm[s].me||"").length}/${WARM}`).join(" · ")} <button class="btn btn-ghost btn-sm" data-startg="${id}" type="button" style="margin-left:6px">Empezar sin esperar</button>`:`Ronda ${r} de ${ROUNDS}${BONUS[r]?` · bonus ×${BONUS[r]}`:""} · ${waiting.length?"faltan: "+waiting.join(", "):"resolviendo…"}${g.deadline?` · <span data-deadline="${g.deadline}"></span>`:""}`}</div>
           <div class="tscroll">${resultsTable(room,id)}</div>
-          ${chat.length?`<details><summary>Chat del mundo (${chat.length})</summary><div class="chat" style="margin-top:8px">${chat.map(m=>`<div class="msg"><b>${esc(m.name)} (${m.seat})</b> <small>ronda ${m.r}</small><br>${esc(m.text)}</div>`).join("")}</div></details>`:""}</div>` }).join("");
+          ${chat.length?`<details><summary>Chat del mundo (${chat.length})</summary><div class="chat" style="margin-top:8px">${chat.map(m=>`<div class="msg"><b>${esc(m.name)} (${esc(m.seat)})</b> <small>ronda ${esc(m.r)}</small><br>${esc(m.text)}</div>`).join("")}</div></details>`:""}</div>` }).join("");
       renderAnswers(room);
       tickHost();
     }
@@ -1976,7 +1979,7 @@ window.FIREBASE_CONFIG = (function(){
     if(focusedIn("hQsList")) return;
     const sel=closingQs(room).map(q=>q.id);
     const custom=Object.entries(room.qcustom||{}).map(([id,v])=>({id,t:v.t,ts:v.ts||0})).sort((a,b)=>a.ts-b.ts);
-    const row=(q,own)=>`<label class="qrow${sel.includes(q.id)?" on":""}"><input type="checkbox" data-q="${q.id}"${sel.includes(q.id)?" checked":""}><span>${esc(q.t)}${own?' <em class="own">propia</em>':""}</span>${own?`<button type="button" class="btn btn-ghost btn-sm" data-delq="${q.id}" aria-label="Eliminar pregunta">Eliminar</button>`:""}</label>`;
+    const row=(q,own)=>`<label class="qrow${sel.includes(q.id)?" on":""}"><input type="checkbox" data-q="${esc(q.id)}"${sel.includes(q.id)?" checked":""}><span>${esc(q.t)}${own?' <em class="own">propia</em>':""}</span>${own?`<button type="button" class="btn btn-ghost btn-sm" data-delq="${esc(q.id)}" aria-label="Eliminar pregunta">Eliminar</button>`:""}</label>`;
     $("hQsList").innerHTML=QBANK.map(q=>row(q,false)).join("")+custom.map(q=>row(q,true)).join("");
     $("hQsCount").textContent=`(${sel.length} seleccionada${sel.length===1?"":"s"})`;
     $("hQsWarn").textContent= sel.length? "" : "No hay preguntas seleccionadas: los participantes no verán preguntas al final.";
@@ -2168,7 +2171,7 @@ window.FIREBASE_CONFIG = (function(){
     $("gChatNote").textContent= BONUS[r]? "· abierto en esta ronda bonus" : "· se abre en las rondas bonus 5, 8 y 10";
     $("gChatIn").disabled=$("gChatSend").disabled=!BONUS[r];
     const box=$("gChat"), atBottom=box.scrollTop+box.clientHeight>=box.scrollHeight-10;
-    box.innerHTML= chat.length? chat.map(m=>`<div class="msg"><b>${esc(m.name)} (${m.seat})</b> <small>ronda ${m.r}</small><br>${esc(m.text)}</div>`).join("") : `<p class="muted" style="margin:0">Todavía no hay mensajes.</p>`;
+    box.innerHTML= chat.length? chat.map(m=>`<div class="msg"><b>${esc(m.name)} (${esc(m.seat)})</b> <small>ronda ${esc(m.r)}</small><br>${esc(m.text)}</div>`).join("") : `<p class="muted" style="margin:0">Todavía no hay mensajes.</p>`;
     if(atBottom||chat.length!==P.chatSeen) box.scrollTop=box.scrollHeight; P.chatSeen=chat.length;
     $("gTable").innerHTML=resultsTable(room,seat.gid,{seat:seat.seat});
     tickPlayer();
@@ -2245,7 +2248,7 @@ window.FIREBASE_CONFIG = (function(){
     const typed={}; $("pQs").querySelectorAll("textarea[data-q]").forEach(t=>typed[t.dataset.q]=t.value);
     const mine=(room.answers||{})[P.pid];
     P.qsSig=sig;
-    $("pQs").innerHTML= qs.length? qs.map((q,i)=>`<div><label for="pq_${q.id}">${i+1}. ${esc(q.t)}</label><textarea id="pq_${q.id}" data-q="${q.id}" maxlength="1500">${esc(typed[q.id]!=null?typed[q.id]:ansOf(mine,q.id))}</textarea></div>`).join("")
+    $("pQs").innerHTML= qs.length? qs.map((q,i)=>`<div><label for="pq_${esc(q.id)}">${i+1}. ${esc(q.t)}</label><textarea id="pq_${esc(q.id)}" data-q="${esc(q.id)}" maxlength="1500">${esc(typed[q.id]!=null?typed[q.id]:ansOf(mine,q.id))}</textarea></div>`).join("")
       : `<p class="muted">El facilitador no ha seleccionado preguntas de cierre.</p>`;
     $("pSave").disabled=!qs.length;
     $("pSaveMsg").textContent= qs.some(q=>ansOf(mine,q.id))? "Respuestas guardadas. Puedes editarlas y volver a guardar." : "";
