@@ -18,6 +18,19 @@
 .qrow span{flex:1;min-width:0}
 .qrow .own{font-style:normal;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--gold);margin-left:6px}
 .qrow .btn{flex:none}
+.wzsteps{list-style:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:0;margin:4px 0 14px}
+.wzsteps button{width:100%;font:600 .78rem var(--mono);letter-spacing:.03em;padding:8px 6px;border:1px solid var(--line);border-radius:8px;background:#1a2938;color:var(--muted);cursor:pointer}
+.wzsteps button:disabled{cursor:default;opacity:.55}
+.wzsteps li.on button{border-color:var(--gold);color:var(--ink);box-shadow:inset 0 -3px 0 var(--gold)}
+.wzsteps li.done button{color:var(--ink)}
+@media (max-width:520px){.wzsteps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.wz{display:flex;flex-direction:column;gap:12px}
+#wzQNew{width:100%;box-sizing:border-box}
+.wznav{justify-content:space-between;margin-top:6px}
+.wzsum{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0;font-size:.93rem}
+.wzsum dt{color:var(--muted);font:600 .75rem var(--mono);letter-spacing:.04em;padding-top:3px}
+.wzsum dd{margin:0}
+.wzsum ul{margin:0;padding-left:18px}
 </style>
 </head>
 <body>
@@ -863,7 +876,9 @@ ul.b2{padding-left:1.2rem;margin:.4rem 0 .8rem} ul.b2 li{margin:.35rem 0}
     <div id="salaHome" class="two">
       <div class="panel">
         <h3 style="margin-top:0">Soy facilitador</h3>
+        <ol class="wzsteps" id="wzSteps" aria-label="Pasos para crear la sala"><li data-s="1"><button type="button">1 · Sesión</button></li><li data-s="2"><button type="button">2 · Máquinas</button></li><li data-s="3"><button type="button">3 · Preguntas</button></li><li data-s="4"><button type="button">4 · Resumen</button></li></ol>
         <div class="form">
+          <div class="wz" data-step="1">
           <div class="field"><label for="cfgSes">NOMBRE DE LA SESIÓN</label><input id="cfgSes" type="text" placeholder="Ej. Negociación · Grupo 3A"></div>
           <div class="field"><label for="cfgFac">FACILITADOR</label><input id="cfgFac" type="text" placeholder="Tu nombre"></div>
           <div class="row">
@@ -872,12 +887,25 @@ ul.b2{padding-left:1.2rem;margin:.4rem 0 .8rem} ul.b2 li{margin:.35rem 0}
             <div class="field"><div class="lab-row"><label for="cfgBonusTime">TIEMPO EXTRA EN RONDAS BONUS</label><button type="button" class="help" data-help="bonus" aria-label="¿Qué son las rondas bonus?">?</button></div>
               <select id="cfgBonusTime"><option value="0">Sin tiempo extra</option><option value="60">+1 minuto para el chat</option><option value="120" selected>+2 minutos para el chat</option><option value="180">+3 minutos para el chat</option></select></div>
           </div>
+          </div>
+          <div class="wz" data-step="2" hidden>
           <div class="field"><div class="lab-row"><label for="cfgMachine">ESTRATEGIA DE LA COMPUTADORA</label><button type="button" class="help" data-help="maquina" aria-label="¿Qué hace la computadora?">?</button></div><select id="cfgMachine"></select></div>
           <div class="rdesc" id="cfgMachineDesc" aria-live="polite" style="margin-top:-4px"></div>
           <div class="field"><div class="lab-row"><label for="cfgWarm">MÁQUINA DEL CALENTAMIENTO (2 RONDAS)</label><button type="button" class="help" data-help="calent" aria-label="¿Qué es el calentamiento?">?</button></div><select id="cfgWarm"></select></div>
           <div class="rdesc" id="cfgWarmDesc" aria-live="polite" style="margin-top:-4px"></div>
           <p class="pay-legend">Formato fijo: hasta <b>6 mundos</b> de <b>4 jugadores</b> · <b>2 rondas de calentamiento</b> contra la máquina (no suman) + <b>10 rondas</b> · rondas bonus <b>5 (×2)</b>, <b>8 (×5)</b> y <b>10 (×10)</b> con chat. Cada mundo juega por separado y tiene sus propios resultados.</p>
-          <button class="btn btn-c" id="createRoom">Crear sala</button>
+          </div>
+          <div class="wz" data-step="3" hidden>
+            <p class="muted" style="margin:0">Marca las preguntas que verán los participantes al terminar el juego y agrega las tuyas. También podrás cambiarlas después desde el panel.</p>
+            <div class="qsel" id="wzQs"></div>
+            <div class="row"><div class="field" style="flex:1"><label for="wzQNew">NUEVA PREGUNTA</label><input id="wzQNew" type="text" maxlength="300" placeholder="Escribe tu propia pregunta"></div><button class="btn btn-ghost" id="wzQAdd" type="button">Agregar pregunta</button></div>
+            <p class="warn" id="wzQWarn"></p>
+          </div>
+          <div class="wz" data-step="4" hidden>
+            <dl class="wzsum" id="wzSum"></dl>
+            <p class="muted" style="margin:0">Al crear la sala aparecerá el código QR para que los participantes entren.</p>
+          </div>
+          <div class="row wznav"><button class="btn btn-ghost" id="wzBack" type="button">Atrás</button><button class="btn btn-c" id="wzNext" type="button">Siguiente</button><button class="btn btn-c" id="createRoom" type="button" hidden>Crear sala y mostrar QR</button></div>
           <p class="warn" id="createMsg"></p>
         </div>
         <details style="margin-top:6px">
@@ -1002,7 +1030,7 @@ ul.b2{padding-left:1.2rem;margin:.4rem 0 .8rem} ul.b2 li{margin:.35rem 0}
               <p class="muted" id="pjCount"></p>
             </div>
           </div>
-          <div class="row" style="justify-content:center"><button class="btn btn-ghost" id="pjFull">Pantalla completa</button><button class="btn btn-c" id="pjClose">Cerrar</button></div>
+          <div class="row" style="justify-content:center"><button class="btn btn-ghost" id="pjFull">Pantalla completa</button><button class="btn btn-c" id="pjClose">Ir al panel</button></div>
         </div>
       </div>
       <p style="margin-top:16px"><button class="btn btn-ghost btn-sm" id="hLeave">Salir de la vista de facilitador</button></p>
@@ -1727,17 +1755,59 @@ window.FIREBASE_CONFIG = (function(){
   // FACILITADOR
   // =====================================================================
   let H={code:null,room:null};
+  // ---------- Asistente para crear la sala ----------
+  let wzStep=1, wzMax=1, wzSel=QDEF.slice(), wzCustom=[];
+  const optTxt=id=>{ const e=$(id); return e.options[e.selectedIndex]?e.options[e.selectedIndex].text:"" };
+  function wzQs(){ return QBANK.map(q=>({id:q.id,t:q.t,own:false})).concat(wzCustom.map(q=>({id:q.id,t:q.t,own:true}))) }
+  function renderWzQs(){
+    $("wzQs").innerHTML=wzQs().map(q=>{const on=wzSel.includes(q.id);return `<label class="qrow${on?" on":""}"><input type="checkbox" data-q="${q.id}"${on?" checked":""}><span>${esc(q.t)}${q.own?' <em class="own">propia</em>':""}</span>${q.own?`<button type="button" class="btn btn-ghost btn-sm" data-delq="${q.id}" aria-label="Eliminar pregunta">Eliminar</button>`:""}</label>`}).join("");
+    $("wzQWarn").textContent= wzSel.length? "" : "No hay preguntas seleccionadas: los participantes no verán preguntas al final.";
+  }
+  function renderWzSum(){
+    const qs=wzQs().filter(q=>wzSel.includes(q.id));
+    const row=(k,v)=>`<dt>${k}</dt><dd>${v}</dd>`;
+    $("wzSum").innerHTML=
+      row("SESIÓN",esc($("cfgSes").value.trim()||"Sesión sin nombre"))+
+      row("FACILITADOR",esc($("cfgFac").value.trim()||"—"))+
+      row("TIEMPO POR RONDA",esc(optTxt("cfgTime")))+
+      row("RONDAS BONUS",esc(optTxt("cfgBonusTime")))+
+      row("COMPUTADORA",esc(optTxt("cfgMachine")))+
+      row("CALENTAMIENTO",esc(optTxt("cfgWarm"))+" · 2 rondas, no suman")+
+      row("PREGUNTAS", qs.length? `<ul>${qs.map(q=>`<li>${esc(q.t)}${q.own?' <em class="nb">(propia)</em>':""}</li>`).join("")}</ul>` : "Ninguna");
+  }
+  function wzGo(n){
+    wzStep=Math.max(1,Math.min(4,n)); wzMax=Math.max(wzMax,wzStep);
+    document.querySelectorAll("#salaHome .wz").forEach(el=>el.hidden=+el.dataset.step!==wzStep);
+    document.querySelectorAll("#wzSteps li").forEach(li=>{const k=+li.dataset.s; li.classList.toggle("on",k===wzStep); li.classList.toggle("done",k<wzStep); li.querySelector("button").disabled=k>wzMax; if(k===wzStep) li.setAttribute("aria-current","step"); else li.removeAttribute("aria-current")});
+    $("wzBack").style.visibility= wzStep>1? "visible" : "hidden";
+    $("wzNext").hidden= wzStep===4; $("createRoom").hidden= wzStep!==4;
+    if(wzStep===3) renderWzQs();
+    if(wzStep===4) renderWzSum();
+    $("createMsg").textContent="";
+  }
+  $("wzNext").addEventListener("click",()=>wzGo(wzStep+1));
+  $("wzBack").addEventListener("click",()=>wzGo(wzStep-1));
+  $("wzSteps").addEventListener("click",e=>{ const li=e.target.closest("li"); if(li&&!e.target.disabled) wzGo(+li.dataset.s) });
+  $("wzQs").addEventListener("change",e=>{ const id=e.target.dataset.q; if(!id) return; wzSel= e.target.checked? wzSel.concat(id) : wzSel.filter(x=>x!==id); renderWzQs() });
+  $("wzQs").addEventListener("click",e=>{ const id=e.target.dataset.delq; if(!id) return; e.preventDefault(); wzCustom=wzCustom.filter(q=>q.id!==id); wzSel=wzSel.filter(x=>x!==id); renderWzQs() });
+  function wzAdd(){ const t=$("wzQNew").value.trim(); if(!t) return; const id="c"+Date.now().toString(36); wzCustom.push({id,t:t.slice(0,300),ts:Date.now()}); wzSel.push(id); $("wzQNew").value=""; renderWzQs() }
+  $("wzQAdd").addEventListener("click",wzAdd);
+  $("wzQNew").addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); wzAdd() } });
+  wzGo(1);
+
   $("createRoom").addEventListener("click",async()=>{
     const c={time:+$("cfgTime").value||0,bonusTime:+$("cfgBonusTime").value||0,machine:$("cfgMachine").value,warm:$("cfgWarm").value,format:"nd"};
+    const qcustom={}; wzCustom.forEach(q=>qcustom[q.id]={t:q.t,ts:q.ts});
     $("createRoom").disabled=true; $("createMsg").textContent="Creando sala…";
     try{
       let code="",tries=0;
       do{ code=""; const A="ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; for(let i=0;i<5;i++) code+=A[Math.floor(Math.random()*A.length)]; tries++ }
       while((await timeout(roomRef(code).child("meta").once("value"))).exists() && tries<8);
       const hostKey=rid(16);
-      await timeout(roomRef(code).set({meta:{name:$("cfgSes").value.trim()||"Sesión sin nombre",facilitator:$("cfgFac").value.trim(),created:Date.now(),hostKey},config:c,status:"lobby"}));
+      await timeout(roomRef(code).set({meta:{name:$("cfgSes").value.trim()||"Sesión sin nombre",facilitator:$("cfgFac").value.trim(),created:Date.now(),hostKey},config:c,status:"lobby",qsel:wzSel.length?wzSel.slice():["__none__"],qcustom}));
       ls.set("dilemaHost_"+code,hostKey); $("createMsg").textContent="";
-      openHost(code);
+      openHost(code); showProj();
+      wzSel=QDEF.slice(); wzCustom=[]; wzMax=1; wzGo(1);
     }catch(e){ $("createMsg").textContent="No se pudo crear la sala. Revisa la configuración y las reglas de Firebase. ("+e.message+")" }
     $("createRoom").disabled=false;
   });
@@ -1775,11 +1845,12 @@ window.FIREBASE_CONFIG = (function(){
   function fsToggle(){ const d=document; try{ if(d.fullscreenElement) d.exitFullscreen(); else d.documentElement.requestFullscreen().catch(()=>{}) }catch(e){} }
   $("fsBtn").addEventListener("click",fsToggle); $("pjFull").addEventListener("click",fsToggle);
   document.addEventListener("fullscreenchange",()=>{ const on=!!document.fullscreenElement; $("fsBtn").textContent=$("pjFull").textContent=on?"Salir de pantalla completa":"Pantalla completa" });
-  $("hProject").addEventListener("click",()=>{
+  $("hProject").addEventListener("click",()=>showProj());
+  function showProj(){
     const code=H.code; $("pjCode").textContent=code; $("pjLink").textContent=joinURL(code); $("pjQR").innerHTML="";
     if(window.QRCode){ try{ new QRCode($("pjQR"),{text:joinURL(code),width:512,height:512,colorDark:"#1C2B3A",colorLight:"#ffffff"}) }catch(e){} }
     $("projView").hidden=false; $("pjClose").focus(); renderProjCount();
-  });
+  }
   $("pjClose").addEventListener("click",()=>{ $("projView").hidden=true });
   $("projView").addEventListener("keydown",e=>{ if(e.key==="Escape") $("projView").hidden=true });
   function renderProjCount(){ const n=Object.keys((H.room&&H.room.players)||{}).length; $("pjCount").textContent= n? `${n} participante${n===1?"":"s"} conectado${n===1?"":"s"}` : "Esperando participantes…" }
